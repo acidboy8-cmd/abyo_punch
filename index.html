@@ -1749,12 +1749,7 @@ window.Fighters = (() => {
 
   // 대리석: 왼손·오른손 번갈아 10번 쳐야 깨짐 (치는 동안은 멈춰 있음)
   function hitMarble(d, side) {
-    if (d.lastSide === side) {   // 같은 손 연속은 무효 — 죽은 게 아니라는 걸 알기 쉽게: 가벼운 '틱' + '번갈아!' 글자
-      d.flash = 0.15; beep(620, 0.04, 'sine', 0.035);
-      const g0 = board(offset - crawl);
-      if (!hits.some(h => h.txt === '번갈아!' && h.t < 0.6)) hits.push({x: (g0.x0 + g0.x1) / 2 + (side === 0 ? -1 : 1) * W * 0.06, y: g0.byt - 30, t: 0, txt: '번갈아!'});
-      return;
-    }
+    if (d.lastSide === side) return;   // 같은 손 연속은 무효 (소리·표시 없이 그냥 무시)
     d.lastSide = side; d.hp--; d.shake = 1; d.flash = 0.5;
     pause = Math.max(pause, 0.45);
     const g = board(offset - crawl), ix = (g.x0 + g.x1) / 2 + (side === 0 ? -1 : 1) * W * 0.06, iy = (g.yt + g.byt) / 2;
