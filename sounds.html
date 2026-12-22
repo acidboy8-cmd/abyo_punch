@@ -1,0 +1,128 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>격파 한 판 소리 찾기</title><style>
+body{font-family:system-ui,sans-serif;background:#1d1530;color:#fff;margin:0;padding:20px;max-width:480px;margin:auto}
+h1{font-size:20px}p{color:#cbbfe6;font-size:14px;line-height:1.5}
+button{display:block;width:100%;margin:10px 0;padding:16px;border:0;border-radius:14px;font-size:17px;font-weight:700;color:#fff;background:#5b3fa0;text-align:left}
+button small{display:block;font-weight:400;font-size:13px;color:#e4dafc;margin-top:4px}
+</style></head><body>
+<h1>🔊 어떤 소리였는지 찾기</h1>
+<p>연타할 때 들린 소리와 같은 걸 눌러서 찾아 주세요. 몇 번인지 알려 주시면 그 소리를 빼거나 바꿀게요.</p>
+<button onclick="s1()">1번<small>콤보가 끊길 때 나는 소리 (박자가 어긋났을 때)</small></button>
+<button onclick="s2()">2번<small>돌판을 번갈아 칠 때마다 나는 소리</small></button>
+<button onclick="s3()">3번<small>나무판자를 깰 때 소리</small></button>
+<button onclick="s4()">4번<small>시멘트 벽돌을 한 손만 쳤을 때 (지금은 소리 없음, 비교용 무음)</small></button>
+<button onclick="s5()">5번<small>목숨 잃을 때 효과음 (목소리 빼고)</small></button>
+<script>
+let ac=null, master=null, verb=null, noiseBuf=null;
+const SET={snd:true}; const buzz=()=>{};
+  function audio() {
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)();  }
+    if (ac.state === 'suspended' ) ac.resume();
+    if (!master) {
+      const comp = ac.createDynamicsCompressor();
+      comp.threshold.value = -4; comp.ratio.value = 3; comp.attack.value = 0.001; comp.release.value = 0.08;
+      master = ac.createGain(); master.gain.value = 0.9;
+      master.connect(comp); comp.connect(ac.destination);
+      // 짧은 공간 울림 (시원하게 퍼지는 느낌)
+      verb = ac.createConvolver();
+      const len = ac.sampleRate * 0.45, ir = ac.createBuffer(2, len, ac.sampleRate);
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.5); }
+      verb.buffer = ir;
+      const vg = ac.createGain(); vg.gain.value = 0.16;
+      verb.connect(vg); vg.connect(comp);
+      noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+      const ch = noiseBuf.getChannelData(0);
+      for (let i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
+    }
+    return ac.currentTime;
+  }
+  function out(node, wet) { node.connect(master); if (wet) node.connect(verb); }
+  function nz(n, at, dur, type, f0, f1, q, vol, wet = true, attack = 0.001) {
+    const src = ac.createBufferSource(); src.buffer = noiseBuf;
+    const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, n + at); f.frequency.exponentialRampToValueAtTime(f1, n + at + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, n + at); g.gain.exponentialRampToValueAtTime(vol, n + at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, n + at + dur);
+    src.connect(f); f.connect(g); out(g, wet); src.start(n + at, Math.random() * 0.3, dur + 0.02);
+  }
+  function osc(n, at, type, f0, f1, dur, vol, wet = false) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, n + at); o.frequency.exponentialRampToValueAtTime(f1, n + at + dur);
+    g.gain.setValueAtTime(vol, n + at); g.gain.exponentialRampToValueAtTime(0.0001, n + at + dur);
+    o.connect(g); out(g, wet); o.start(n + at); o.stop(n + at + dur + 0.01);
+  }
+  // 펀치감 있는 격파음: 짧고 밝은 '스맥' + 킥 같은 '퍽' + 나무 '딱' + 파편 클릭
+  // 리듬 콤보 중에는 콤보가 오를수록 음계가 올라가는 음이 같이 울려요 (빨강=밝은 음, 파랑=부드러운 음)
+  let streakPitch = 0;
+  const SCALE = [0, 2, 4, 7, 9];
+  function hitSound(isBlue, comboN) {
+    try {
+      const n = audio(), p = (isBlue ? 0.82 : 1.15) * (0.97 + Math.random() * 0.06);
+      nz(n, 0, 0.045, 'highpass', 1600 * p, 1100 * p, 0.5, 1.0, false, 0.0005);   // 스맥
+      osc(n, 0, 'sine', 230 * p, 50, 0.12, 0.95);                                   // 퍽 (펀치)
+      osc(n, 0, 'triangle', 1300 * p, 1150 * p, 0.05, 0.32);                        // 딱 (나무 공명)
+      osc(n, 0, 'triangle', 2050 * p, 1850 * p, 0.035, 0.18);
+      for (let k = 0; k < 5; k++)                                                    // 파편 탁탁
+        nz(n, 0.014 + k * 0.013 + Math.random() * 0.006, 0.012, 'highpass', 2800 + Math.random() * 3500, 2400, 0.7, 0.3, true);
+      woodCrack(n, p);
+      if (comboN >= 2) {
+        const i = Math.min(comboN - 2, 14), semi = SCALE[i % 5] + 12 * Math.floor(i / 5);
+        const f = (isBlue ? 392 : 523.25) * Math.pow(2, semi / 12);
+        osc(n, 0.008, isBlue ? 'triangle' : 'square', f, f, 0.15, isBlue ? 0.26 : 0.1, true);
+        osc(n, 0.008, 'sine', f * 2, f * 2, 0.1, 0.08, true);
+      }
+    } catch (e) {}
+  }
+  // 나무가 '쩌억-' 하고 쪼개지는 소리 (세게): 날카로운 균열음 + 우지끈 갈라지는 잔파열 + 묵직한 나무 몸통 울림
+  let crackShaper = null;
+  function woodCrack(n, p) {
+    if (!crackShaper) {
+      crackShaper = ac.createWaveShaper();
+      const c = new Float32Array(1024);
+      for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * 3.5); }
+      crackShaper.curve = c;
+      const g = ac.createGain(); g.gain.value = 0.85;
+      crackShaper.connect(g); out(g, true);
+    }
+    const burst = (at, dur, f, q, vol) => {                // 찌그러뜨린 짧은 노이즈 한 조각
+      const src = ac.createBufferSource(); src.buffer = noiseBuf;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+      bp.frequency.setValueAtTime(f, n + at); bp.frequency.exponentialRampToValueAtTime(f * 0.6, n + at + dur);
+      const g = ac.createGain();
+      g.gain.setValueAtTime(0.0001, n + at); g.gain.exponentialRampToValueAtTime(vol, n + at + 0.001);
+      g.gain.exponentialRampToValueAtTime(0.0001, n + at + dur);
+      src.connect(bp); bp.connect(g); g.connect(crackShaper);
+      src.start(n + at, Math.random() * 0.4, dur + 0.02);
+    };
+    burst(0, 0.07, 2200 * p, 1.2, 1.6);                     // 쩍! (메인 균열)
+    burst(0.004, 0.11, 900 * p, 1.5, 1.2);                  // 쩌억 (중음 갈라짐)
+    let t = 0.03;
+    for (let k = 0; k < 7; k++) {                           // 우지끈 (결 따라 갈라지는 잔파열)
+      burst(t, 0.018 + Math.random() * 0.02, 1200 + Math.random() * 2600, 2, 0.9 * (1 - k / 9));
+      t += 0.012 + Math.random() * 0.02;
+    }
+    osc(n, 0, 'triangle', 165 * p, 75, 0.16, 0.55);         // 묵직한 나무 몸통 '쿵'
+    osc(n, 0.002, 'square', 480 * p, 300 * p, 0.04, 0.12); // 판자 '딱' 공명 강화
+  }
+  function comboBreakSound() {
+    try { const n = audio(); osc(n, 0, 'square', 330, 160, 0.18, 0.08, true); } catch (e) {}
+  }
+  function failSound(big) {
+    try {
+      const n = audio();
+      osc(n, 0, 'square', 523, 494, 0.13, 0.5);
+      osc(n, 0.14, 'square', 262, 196, big ? 0.5 : 0.32, 0.6);
+      osc(n, 0.14, 'sawtooth', 131, 98, big ? 0.5 : 0.32, 0.45);
+      osc(n, 0, 'sine', 120, 40, 0.35, 1.0);
+      nz(n, 0, 0.18, 'lowpass', 900, 150, 1, 0.9, false);
+    } catch (e) {}
+    buzz(big ? [90, 50, 220] : 140);
+  }
+
+function s1(){ comboBreakSound(); }
+function s2(){ try { const n = audio(), p = 1.1; osc(n, 0, 'triangle', 1800 * p, 1500 * p, 0.05, 0.35); nz(n, 0, 0.06, 'highpass', 3000, 2000, 0.7, 0.4, false); } catch (e) {} }
+function s3(){ hitSound(false, 0); }
+function s4(){}
+function s5(){ failSound(false); }
+</script></body></html>
