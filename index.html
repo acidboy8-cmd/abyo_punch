@@ -211,6 +211,10 @@
   .card .nw{position:absolute;left:4px;top:4px;font-size:10px;font-weight:900;background:#ff4d6d;color:#fff;border-radius:6px;padding:1px 5px;animation:cpop .5s ease-out infinite alternate}
   .card.view{transform:translateY(-4px) scale(1.03);box-shadow:0 0 0 3px #fff,0 8px 16px rgba(20,30,90,.35)}
   .csStats{margin-top:14px;font-size:12px;font-weight:700;color:rgba(255,255,255,.85);line-height:1.5}
+.setRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+  .setBtn{appearance:none;border:0;border-radius:12px;padding:7px 12px;font:inherit;font-size:13px;color:#fff;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.18)}
+  .setBtn.off{opacity:.6}
+  .verTag{margin-top:8px;font-size:11px;color:rgba(255,255,255,.45);text-align:center}
   .charBtn{appearance:none;border:0;margin-top:10px;display:flex;align-items:center;gap:8px;padding:4px 14px 4px 4px;border-radius:14px;color:#fff;font-family:inherit;position:relative;flex:none;
     background:linear-gradient(180deg,#5aa2ff,#2b63e6);box-shadow:0 5px 0 #173b99,inset 0 2px 0 rgba(255,255,255,.35)}
   .charBtn:active{transform:translateY(3px);box-shadow:0 2px 0 #173b99}
@@ -1350,11 +1354,17 @@ window.Fighters = (() => {
   let HP = lookHand(prof.sel);
   function selectChar(id) { prof.sel = id; saveProf(); HP = lookHand(id); }
 
+  // 설정: 소리·진동 켜기/끄기 (기기에 저장)
+  const SET = { snd: true, vib: true };
+  try { Object.assign(SET, JSON.parse(localStorage.getItem('abyo-set') || '{}')); } catch (e) {}
+  const saveSet = () => { try { localStorage.setItem('abyo-set', JSON.stringify(SET)); } catch (e) {} };
+  const buzz = p => { try { if (SET.vib && navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
   let ac = null;
   function beep(freq, dur, type = 'square', vol = 0.04, slide = 0) {
+    if (!SET.snd) return;
     try {
-      if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-      if (ac.state === 'suspended') ac.resume();
+      if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); if (!SET.snd) ac.suspend(); }
+      if (ac.state === 'suspended' && SET.snd) ac.resume();
       const o = ac.createOscillator(), g = ac.createGain(), n = ac.currentTime;
       o.type = type; o.frequency.setValueAtTime(freq, n);
       if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), n + dur);
@@ -1549,8 +1559,8 @@ window.Fighters = (() => {
   }
   let master = null, verb = null;
   function audio() {
-    if (!ac) ac = new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') ac.resume();
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); if (!SET.snd) ac.suspend(); }
+    if (ac.state === 'suspended' && SET.snd) ac.resume();
     if (!master) {
       const comp = ac.createDynamicsCompressor();
       comp.threshold.value = -4; comp.ratio.value = 3; comp.attack.value = 0.001; comp.release.value = 0.08;
@@ -1793,7 +1803,7 @@ window.Fighters = (() => {
       for (let k = 0; k < 10; k++) nz(n, 0.03 + k * 0.035 + Math.random() * 0.02, 0.03, 'highpass', 3000 + Math.random() * 3000, 2500, 0.7, 0.5, true);
       [523, 659, 784, 1047].forEach((f, k) => osc(n, 0.12 + k * 0.06, 'triangle', f, f, 0.18, 0.18, true));
     } catch (e) {}
-    try { if (navigator.vibrate) navigator.vibrate([60, 30, 120]); } catch (e) {}
+    buzz([60, 30, 120]);
   }
 
   // 시멘트 벽돌: 양손으로 동시에 내려쳐야 깨짐 (점수 2배)
@@ -1869,7 +1879,7 @@ window.Fighters = (() => {
       osc(n, 0, 'sine', 120, 40, 0.35, 1.0);
       nz(n, 0, 0.18, 'lowpass', 900, 150, 1, 0.9, false);
     } catch (e) {}
-    try { if (navigator.vibrate) navigator.vibrate(big ? [90, 50, 220] : 140); } catch (e) {}
+    buzz(big ? [90, 50, 220] : 140);
   }
   function missSound() {
     try {
@@ -3049,6 +3059,14 @@ window.Fighters = (() => {
     </div>`;
   }
 
+  const APP_VER = '1.0.1';
+  function setRowHtml() {
+    return `<div class="setRow">
+      <button class="setBtn${SET.snd ? '' : ' off'}" data-act="snd">${SET.snd ? '🔊 소리 켬' : '🔇 소리 끔'}</button>
+      <button class="setBtn${SET.vib ? '' : ' off'}" data-act="vib">${SET.vib ? '📳 진동 켬' : '📴 진동 끔'}</button>
+      <button class="setBtn" data-act="mail">✉️ 의견 보내기</button>
+    </div><div class="verTag">v${APP_VER}</div>`;
+  }
   let backTo = {kind: 'title', isBest: false};
   function showOverlay(kind, isBest) {
     backTo = {kind, isBest};
@@ -3058,7 +3076,7 @@ window.Fighters = (() => {
     const bestLine = best.score ? `<p>최고 기록: ${best.score}개 · STAGE ${best.stage}</p>` : '';
     if (kind === 'title') {
       overlay.innerHTML = posterHtml() + `
-        <button class="start" data-act="start"><span class="en">START</span><span class="txt">시작하기</span></button>` + charBtnHtml();
+        <button class="start" data-act="start"><span class="en">START</span><span class="txt">시작하기</span></button>` + charBtnHtml() + setRowHtml();
       drawMinis();
     } else {
       const canReg = score > 0;
@@ -3216,6 +3234,9 @@ window.Fighters = (() => {
     else if (a === 'buy') buyChar();
     else if (a === 'pick') pickChar();
     else if (a === 'stage') previewChop();
+    else if (a === 'snd') { SET.snd = !SET.snd; saveSet(); try { if (ac) SET.snd ? ac.resume() : ac.suspend(); } catch (e) {} if (SET.snd) beep(660, 0.08); showOverlay(backTo.kind, backTo.isBest); }
+    else if (a === 'vib') { SET.vib = !SET.vib; saveSet(); buzz(60); showOverlay(backTo.kind, backTo.isBest); }
+    else if (a === 'mail') location.href = 'mailto:acidboy8@gmail.com?subject=' + encodeURIComponent('[격파 한 판 v' + APP_VER + '] 의견') + '&body=' + encodeURIComponent('좋았던 점 / 불편했던 점 / 바라는 점을 자유롭게 적어 주세요.\n\n');
   });
   game.addEventListener('pointerdown', e => {
     if (state !== 'play') return;
