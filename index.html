@@ -1453,7 +1453,6 @@ window.Fighters = (() => {
       $combo.classList.add('on', 'broken');
       $combo.querySelector('.cn').textContent = '콤보 끊김';
       $combo.querySelector('.mul').style.display = 'none';
-      comboBreakSound();
       setTimeout(() => { if (combo < 2) $combo.classList.remove('on'); }, 700);
     }
     combo = 0; intervals = [];
