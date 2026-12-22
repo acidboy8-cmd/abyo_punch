@@ -1474,7 +1474,7 @@ window.Fighters = (() => {
           beep(784, 0.08, 'triangle', 0.06); setTimeout(() => beep(1175, 0.16, 'triangle', 0.06), 80);
         }
       } else if (combo % 8 === 0) showBanner('리듬 x' + comboMul() + '!', '점수 ' + comboMul() + '배', 0.8);
-    } else { breakCombo(true); combo = 1; lastHitT = now; }
+    } else { breakCombo(dt > ref); combo = 1; lastHitT = now; }   // 늦게 쳤을 때만 '어어어'
   }
 
   function hud() {
@@ -2017,7 +2017,7 @@ window.Fighters = (() => {
     }
     if (state === 'play' && combo >= 2 && intervals.length) {
       const ref = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-      if ((performance.now() - lastHitT) / 1000 > Math.max(1.2, ref * 1.8)) { breakCombo(); comboUI(); }
+      if ((performance.now() - lastHitT) / 1000 > Math.max(1.2, ref * 1.8)) { breakCombo(true); comboUI(); }
     }
     if (state === 'over' && missing) crawl = Math.min(3, crawl + dt * 5.5);   // 판자가 스윽 지나감
 
