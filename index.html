@@ -1740,7 +1740,7 @@ window.Fighters = (() => {
     score += comboMul(); passed++; broken++;
     comboUI(combo >= 2);
     player.hop = 1;
-    if (!practice && !fastShown && score >= FAST_AT) { fastShown = true; showBanner('속도 UP!', '돌판은 양손 번갈아 10번!', 1.4); }
+    if (!practice && !fastShown && score >= FAST_AT) { fastShown = true; showBanner('속도 UP!', '돌판은 번갈아 10번 연타!', 1.4); }
     advance();
     if (passed >= cfg(stage).goal) stageUp();
     hud();
@@ -2338,10 +2338,11 @@ window.Fighters = (() => {
     if (d.flash > 0) { ctx.globalAlpha = d.flash * fog * 0.5; ctx.fillStyle = '#fff'; poly(top); ctx.fill(); ctx.globalAlpha = fog; }
     // 안내 글씨
     const [x, y] = onTop(g, 0.72, 0.5), squash = Math.min(0.8, (g.yt - g.byt) / ((g.x1 - g.x0) * 0.2));
-    ctx.save(); ctx.translate(x, y); ctx.scale(1, squash);
-    ctx.font = `900 ${Math.max(9, Math.round(W * 0.055 * g.f))}px 'Black Han Sans',system-ui,sans-serif`;
+    const mp = i === 0 ? 1 + Math.sin(t * 12) * 0.05 : 1;   // 맨 앞이면 두근두근
+    ctx.save(); ctx.translate(x, y); ctx.scale(mp, squash * mp);
+    ctx.font = `900 ${Math.max(9, Math.round(W * (i === 0 ? 0.064 : 0.055) * g.f))}px 'Black Han Sans',system-ui,sans-serif`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const label = i === 0 ? '좌우 번갈아 연타!' : '돌판';
+    const label = i === 0 ? '번갈아 10번 연타!' : '돌판';
     ctx.lineWidth = Math.max(2, 4 * g.f); ctx.strokeStyle = 'rgba(40,30,40,.75)'; ctx.strokeText(label, 0, 0);
     ctx.fillStyle = '#ffd166'; ctx.fillText(label, 0, 0);
     ctx.restore();
